@@ -9,65 +9,75 @@ class RoutesGeneratorService
 {
     protected $routesPath;
 
-
     public function __construct(private $isWeb = false)
     {
         $this->routesPath = base_path('routes/' . ($this->isWeb ? 'web' : 'api') . '.php');
     }
 
+    public function getRoutesPath(): string
+    {
+        return $this->routesPath;
+    }
+
+    public function routesFileExists(): bool
+    {
+        return File::exists($this->routesPath);
+    }
+
     public function appendCrudRoutes($model, $controller, $options = [])
     {
-        // Generate route code
+        if (! $this->routesFileExists()) {
+            return false;
+        }
+
         $routeCode = $this->generateRouteCode(
             $model,
             $controller,
             $options
         );
-        // Append to routes file
-        $this->appendToRoutesFile($routeCode);
+
+        return $this->appendToRoutesFile($routeCode);
     }
 
     protected function generateRouteCode($model, $controller, $options)
     {
         $modelPlural = Str::plural(Str::kebab($model));
-        $middleware = isset($options['middleware'])
-            ? "->middleware('" . implode(
-                "','",
-                (array)$options['middleware']
-            ) . "')"
+        $controllerClass = ltrim($controller, '\\');
+
+        $prefix = isset($options['prefix']) && $options['prefix'] !== ''
+            ? "prefix('{$options['prefix']}')->"
             : '';
+
+        $middlewares = isset($options['middleware'])
+            ? array_values((array) $options['middleware'])
+            : [];
+
+        $middleware = count($middlewares) > 0
+            ? "->middleware(['" . implode("', '", $middlewares) . "'])"
+            : '';
+
         $except = isset($options['except'])
-            ? "->except(['" . implode(
-                "','",
-                (array)$options['except']
-            ) . "'])"
+            ? "->except(['" . implode("', '", (array) $options['except']) . "'])"
             : '';
+
         $only = isset($options['only'])
-            ? "->only(['" . implode(
-                "','",
-                (array)$options['only']
-            ) . "'])"
+            ? "->only(['" . implode("', '", (array) $options['only']) . "'])"
             : '';
-        $prefix = isset($options['prefix'])
-            ? "->prefix('{$options['prefix']}')"
-            : '';
-        return "\nRoute::" . ($this->isWeb ? "resources" : "apiResource") . "('{$modelPlural}', \\{$controller}::class){$middleware}{$except}{$only}{$prefix};";
+
+        $method = $this->isWeb ? 'resource' : 'apiResource';
+
+        return "\nRoute::{$prefix}{$method}('{$modelPlural}', \\{$controllerClass}::class){$middleware}{$except}{$only};";
     }
 
     protected function appendToRoutesFile($content)
     {
         $routesContent = File::get($this->routesPath);
-        // Don't add if already exists
-        if (str_contains(
-            $routesContent,
-            $content
-        )) {
+
+        if (str_contains($routesContent, trim($content))) {
             return false;
         }
-        if (str_contains(
-            $routesContent,
-            '?>'
-        )) {
+
+        if (str_contains($routesContent, '?>')) {
             $routesContent = str_replace(
                 '?>',
                 $content . "\n?>",
@@ -76,10 +86,9 @@ class RoutesGeneratorService
         } else {
             $routesContent .= $content;
         }
-        File::put(
-            $this->routesPath,
-            $routesContent
-        );
+
+        File::put($this->routesPath, $routesContent);
+
         return true;
     }
 }

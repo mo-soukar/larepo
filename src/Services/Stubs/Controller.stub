@@ -4,47 +4,39 @@ namespace {{ CONTROLLERS_NAMESPACE }};
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Models\{{ MODEL }};
 use {{ INTERFACES_NAMESPACE }}\{{ MODEL }}RepositoryInterface;
-USE {{ REQUESTS_NAMESPACE }}\{{ ADD_REQUEST }};
-USE {{ REQUESTS_NAMESPACE }}\{{ UPDATE_REQUEST }};
+use {{ REQUESTS_NAMESPACE }}\{{ ADD_REQUEST }};
+use {{ REQUESTS_NAMESPACE }}\{{ UPDATE_REQUEST }};
 use Soukar\Larepo\Services\DataLimitService;
 use {{ RESPONSE_TRAIT }} as ResponseTrait;
 use {{ DTO_NAMESPACE }}\{{ DTO_NAME }};
 use {{ RESOURCES_NAMESPACE }}\{{ COLLECTION_RESOURCE }};
 use {{ RESOURCES_NAMESPACE }}\{{ INFO_RESOURCE }};
+
 class {{ CONTROLLER_NAME }} extends Controller
 {
-   use ResponseTrait;
+    use ResponseTrait;
 
-   public function __construct(
-            private {{ MODEL }}RepositoryInterface ${{ REPOSITORY_NAME }},
-        )
-        {
-        }
-
+    public function __construct(
+        private {{ MODEL }}RepositoryInterface ${{ REPOSITORY_NAME }},
+    ) {
+    }
 
     /**
      * Display a listing of the resource.
      */
     public function index(Request $request)
     {
-        $filters =[];
-        $dataLimit = new DataLimitService(paginationPage:$request->page??1);
+        $filters = [];
+        $pageName = config('larepo.data_limit.pagination.pageName', 'page');
+        $dataLimit = new DataLimitService(paginationPage: $request->integer($pageName, 1));
 
         $data = $this->{{ REPOSITORY_NAME }}->getWhere(
-               whereFilters:$filters,
-               dataLimit:$dataLimit
+            whereFilters: $filters,
+            dataLimit: $dataLimit
         );
-        return $this->successResponse({{ COLLECTION_RESOURCE }}::collection($data));
-    }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        return $this->successResponse({{ COLLECTION_RESOURCE }}::collection($data));
     }
 
     /**
@@ -52,12 +44,14 @@ class {{ CONTROLLER_NAME }} extends Controller
      */
     public function store({{ ADD_REQUEST }} $request)
     {
-        try{
+        try {
             $data = $this->{{ REPOSITORY_NAME }}->add({{ DTO_NAME }}::fromRequest($request));
+
             return $this->successResponse(new {{ INFO_RESOURCE }}($data));
-        }catch(\Throwable $throwable){
+        } catch (\Throwable $throwable) {
             report($throwable);
-            return $this->errorResponse(__('messages.500'),500);
+
+            return $this->errorResponse('An unexpected error occurred.', 500);
         }
     }
 
@@ -66,22 +60,16 @@ class {{ CONTROLLER_NAME }} extends Controller
      */
     public function show(string $id)
     {
-         $data = $this->{{ REPOSITORY_NAME }}->findById(
-                       $id,
-                       relations:[]
-                );
-         if(!$data)
-            return $this->errorResponse(__('messages.404'),404);
+        $data = $this->{{ REPOSITORY_NAME }}->findById(
+            $id,
+            relations: []
+        );
 
-         return $this->successResponse(new {{ INFO_RESOURCE }}($data));
-    }
+        if (! $data) {
+            return $this->errorResponse('Resource not found.', 404);
+        }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
+        return $this->successResponse(new {{ INFO_RESOURCE }}($data));
     }
 
     /**
@@ -89,23 +77,29 @@ class {{ CONTROLLER_NAME }} extends Controller
      */
     public function update({{ UPDATE_REQUEST }} $request, string $id)
     {
-          try{
-                 $data = $this->{{ REPOSITORY_NAME }}->findById(
-                                        $id,
-                                        relations:[]
-                                 );
-                 if(!$data)
-                        return $this->errorResponse(__('messages.404'),404);
-                 $this->{{ REPOSITORY_NAME }}->update({{ DTO_NAME }}::fromRequest($request) , $data);
-                 $data = $this->{{ REPOSITORY_NAME }}->findById(
-                                                         $id,
-                                                         relations:[]
-                                                  );
-                 return $this->successResponse(new {{ INFO_RESOURCE }}($data));
-          }catch(\Throwable $throwable){
-                 report($throwable);
-                 return $this->errorResponse(__('messages.500'),500);
-          }
+        try {
+            $data = $this->{{ REPOSITORY_NAME }}->findById(
+                $id,
+                relations: []
+            );
+
+            if (! $data) {
+                return $this->errorResponse('Resource not found.', 404);
+            }
+
+            $this->{{ REPOSITORY_NAME }}->update({{ DTO_NAME }}::fromRequest($request), $data);
+
+            $data = $this->{{ REPOSITORY_NAME }}->findById(
+                $id,
+                relations: []
+            );
+
+            return $this->successResponse(new {{ INFO_RESOURCE }}($data));
+        } catch (\Throwable $throwable) {
+            report($throwable);
+
+            return $this->errorResponse('An unexpected error occurred.', 500);
+        }
     }
 
     /**
@@ -113,15 +107,26 @@ class {{ CONTROLLER_NAME }} extends Controller
      */
     public function destroy(string $id)
     {
-          try{
-                 $this->{{ REPOSITORY_NAME }}->delete(
-                                $id ,
-                                relationsToDelete : []
-                         );
-                  return $this->successResponse([]);
-          }catch(\Throwable $throwable){
-                  report($throwable);
-                  return $this->errorResponse(__('messages.500'),500);
-          }
+        try {
+            $data = $this->{{ REPOSITORY_NAME }}->findById(
+                $id,
+                relations: []
+            );
+
+            if (! $data) {
+                return $this->errorResponse('Resource not found.', 404);
+            }
+
+            $this->{{ REPOSITORY_NAME }}->delete(
+                $data,
+                relationsToDelete: []
+            );
+
+            return $this->successResponse([]);
+        } catch (\Throwable $throwable) {
+            report($throwable);
+
+            return $this->errorResponse('An unexpected error occurred.', 500);
+        }
     }
 }

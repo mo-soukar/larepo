@@ -10,83 +10,55 @@ class ResourceService
 {
     public function generate($model, $command)
     {
+        $this->generateResourceFile('Collection', $model);
+        $command->info(self::getResourceFullPath('Collection', $model) . '.php Created Successfully');
 
-        $this->generateRequestFile(
-            "Collection",
-            $model
-        );
-        $command->info(
-            self::getResourceFullPath(
-                "Collection",
-                $model
-            ) . ".php Created Successfully"
-        );
-        $this->generateRequestFile(
-            "Info",
-            $model
-        );
-        $command->info(
-            self::getResourceFullPath(
-                "Info",
-                $model
-            ) . ".php Created Successfully"
-        );
+        $this->generateResourceFile('Info', $model);
+        $command->info(self::getResourceFullPath('Info', $model) . '.php Created Successfully');
     }
 
-    public function generateRequestFile($type, $model)
+    public function generateResourceFile($type, $model)
     {
+        $fullPath = self::getResourceFullPath($type, $model) . '.php';
+        $name = self::getResourceName($type, $model);
 
-        $fullPath = self::getResourceFullPath(
-                $type,
-                $model
-            ) . '.php';
-        $name = self::getResourceName(
-            $type,
-            $model
-        );
         if (FilesService::checkFile($fullPath)) {
             throw new FileAlreadyExistsException($fullPath);
         }
+
         FilesService::createDirectoryIfNotExists(self::getResourcesDir());
-        LaravelStub::from($this->getStubsPath() . 'Resource.stub')
+
+        LaravelStub::from(FilesService::resolveStubPath('Resource.stub'))
             ->to(self::getResourcesDir())
-            ->name(
-                $name
-            )
+            ->name($name)
             ->ext('php')
-            ->replaces(
-                [
-                    'RESOURCE_NAME'       => $name,
-                    'RESOURCES_NAMESPACE' => config('larepo.resources.namespace'),
-                ]
-            )
+            ->replaces([
+                'RESOURCE_NAME'       => $name,
+                'RESOURCES_NAMESPACE' => config('larepo.resources.namespace'),
+            ])
             ->generate();
-
     }
 
-
-    private
-    function getStubsPath()
+    /**
+     * @deprecated Use generateResourceFile() instead.
+     */
+    public function generateRequestFile($type, $model)
     {
-        return __DIR__ . '/Stubs/';
+        $this->generateResourceFile($type, $model);
     }
 
-
-    static function getResourcesDir()
+    public static function getResourcesDir()
     {
         return app_path(config('larepo.resources.path'));
     }
 
-    static function getResourceName($type, $model)
+    public static function getResourceName($type, $model)
     {
-        return Str::studly(  $model .$type. 'Resource');
+        return Str::studly($model . $type . 'Resource');
     }
 
-    static function getResourceFullPath($type, $model)
+    public static function getResourceFullPath($type, $model)
     {
-        return self::getResourcesDir() . '/' . self::getResourceName(
-                $type,
-                $model
-            );
+        return self::getResourcesDir() . '/' . self::getResourceName($type, $model);
     }
 }

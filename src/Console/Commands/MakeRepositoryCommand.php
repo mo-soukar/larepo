@@ -3,8 +3,10 @@
 namespace Soukar\Larepo\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Console\PromptsForMissingInput;
+use Soukar\Larepo\Services\RepositoryService;
 
-class MakeRepositoryCommand extends Command
+class MakeRepositoryCommand extends Command implements PromptsForMissingInput
 {
     /**
      * The name and signature of the console command.
@@ -18,7 +20,7 @@ class MakeRepositoryCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Command description';
+    protected $description = 'Generate a Repository, Repository Interface, and Proxy Repository for a model';
 
     /**
      * Execute the console command.
@@ -26,17 +28,23 @@ class MakeRepositoryCommand extends Command
     public function handle()
     {
         $model = $this->argument('model');
+        $repositoryService = new RepositoryService();
 
-        $repositoryService = new \Soukar\Larepo\Services\RepositoryService();
+        try {
+            $repositoryService->generate($model, $this, true);
 
-        $repositoryService->generate($model , $this);
+            return self::SUCCESS;
+        } catch (\Throwable $throwable) {
+            $this->error($throwable->getMessage());
 
+            return self::FAILURE;
+        }
     }
 
     protected function promptForMissingArgumentsUsing(): array
     {
         return [
-            'model' => ['Which model ?', 'E.g. User'],
+            'model' => ['Which model?', 'E.g. User'],
         ];
     }
 }

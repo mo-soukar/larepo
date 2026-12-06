@@ -6,6 +6,7 @@ use Illuminate\Support\ServiceProvider;
 use Soukar\Larepo\Console\Commands\MakeCrudCommand;
 use Soukar\Larepo\Console\Commands\MakeDTOCommand;
 use Soukar\Larepo\Console\Commands\MakeRepositoryCommand;
+use Soukar\Larepo\Console\Commands\PublishSkillCommand;
 
 class LarepoServiceProvider extends ServiceProvider
 {
@@ -25,19 +26,21 @@ class LarepoServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        $this->commands(
-            [
+        if ($this->app->runningInConsole()) {
+            $this->commands([
                 MakeRepositoryCommand::class,
                 MakeDTOCommand::class,
                 MakeCrudCommand::class,
-            ]
-        );
-        $this->provides([RepositoryServiceProvider::class]);
-        $this->publishes(
-            [
+                PublishSkillCommand::class,
+            ]);
+
+            $this->publishes([
                 __DIR__ . '/Config/larepo.php' => config_path('larepo.php'),
-            ],
-            'larepo'
-        );
+            ], 'larepo');
+
+            $this->publishes([
+                __DIR__ . '/Services/Stubs' => base_path('stubs/larepo'),
+            ], 'larepo-stubs');
+        }
     }
 }

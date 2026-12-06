@@ -4,6 +4,7 @@ namespace {{ REQUESTS_NAMESPACE }};
 
 use Illuminate\Foundation\Http\FormRequest;
 use {{ DTO_NAMESPACE }}\{{ DTO_NAME }};
+
 class {{ REQUEST_NAME }} extends FormRequest
 {
     /**

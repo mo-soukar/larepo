@@ -3,16 +3,13 @@
 namespace Soukar\Larepo\Exceptions;
 
 use Exception;
+use Throwable;
 
 class ModelDoesNtExistsException extends Exception
 {
-    public function __construct(string $message = "", int $code = 0, ?Throwable $previous = NULL)
+    public function __construct(string $message = '', int $code = 0, ?Throwable $previous = null)
     {
-        $message = "Model doesn't exists.";
-        parent::__construct(
-            $message,
-            $code,
-            $previous
-        );
+        $message = $message !== '' ? $message : "Model doesn't exist.";
+        parent::__construct($message, $code, $previous);
     }
 }
