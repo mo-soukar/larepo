@@ -1,27 +1,28 @@
 <?php
 
-    namespace {{ DTO_NAMESPACE }};
+namespace {{ DTO_NAMESPACE }};
 
-    use Soukar\Larepo\Interfaces\DataObjectTransfer;
+use Illuminate\Foundation\Http\FormRequest;
+use Soukar\Larepo\Interfaces\DataObjectTransfer;
 
-    use Illuminate\Foundation\Http\FormRequest;
-
-
-    class {{ MODEL }}DTO extends DataObjectTransfer
+class {{ MODEL }}DTO extends DataObjectTransfer
+{
+    public function __construct()
     {
-
-        public function __construct()
-        {
-            //TODO: Add Properties
-        }
-
-        static function addRules(FormRequest $request=NULL): array
-        {
-            // TODO: Implement addRules() method.
-        }
-
-        static function updateRules(FormRequest $request=NULL): array
-        {
-            // TODO: Implement updateRules() method.
-        }
+        // TODO: Add Properties
     }
+
+    public static function addRules(?FormRequest $request = null): array
+    {
+        return [
+            // TODO: Add validation rules
+        ];
+    }
+
+    public static function updateRules(?FormRequest $request = null): array
+    {
+        return [
+            // TODO: Add validation rules
+        ];
+    }
+}

@@ -10,27 +10,29 @@ use Soukar\Larepo\Exceptions\ModelDoesNtExistsException;
 
 class RepositoryService
 {
-
-
-    public function generate(string $model, Command $command): void
+    public function generate(string $model, Command $command, bool $throw = false): void
     {
         try {
-
-            if (!FilesService::checkFile(app_path('Models/' . $model . '.php'))) {
+            $modelsPath = config('larepo.models.path', 'Models');
+            if (! FilesService::checkFile(app_path($modelsPath . '/' . $model . '.php'))) {
                 throw new ModelDoesNtExistsException();
             }
+
             $this->generateRepositoryInterface($model);
-            $command->info($this->getInterfacesDir() . $model . "RepositoryInterface.php created Successfully");
+            $command->info($this->getInterfacesDir() . '/' . $model . 'RepositoryInterface.php created Successfully');
+
             $this->generateRepository($model);
-            $command->info($this->getRepositoriesDir() . $model . "Repository.php created Successfully");
+            $command->info($this->getRepositoriesDir() . '/' . $model . 'Repository.php created Successfully');
+
             $this->generateRepositoryProxy($model);
-            $command->info($this->getProxiesDir() . $model . "RepositoryProxy.php created Successfully");
+            $command->info($this->getProxiesDir() . '/' . $model . 'RepositoryProxy.php created Successfully');
         } catch (\Throwable $throwable) {
+            if ($throw) {
+                throw $throwable;
+            }
             $command->error($throwable->getMessage());
         }
-
     }
-
 
     public function generateRepositoryInterface(string $modelName)
     {
@@ -38,17 +40,17 @@ class RepositoryService
         if (FilesService::checkFile($fullPath)) {
             throw new FileAlreadyExistsException($fullPath);
         }
+
         FilesService::createDirectoryIfNotExists($this->getInterfacesDir());
-        LaravelStub::from($this->getStubsPath() . 'RepositoryInterface.stub')
+
+        LaravelStub::from(FilesService::resolveStubPath('RepositoryInterface.stub'))
             ->to($this->getInterfacesDir())
             ->name($modelName . 'RepositoryInterface')
             ->ext('php')
-            ->replaces(
-                [
-                    'MODEL'                => $modelName,
-                    'INTERFACES_NAMESPACE' => config('larepo.interfaces.namespace'),
-                ]
-            )
+            ->replaces([
+                'MODEL'                => $modelName,
+                'INTERFACES_NAMESPACE' => config('larepo.interfaces.namespace'),
+            ])
             ->generate();
     }
 
@@ -58,18 +60,19 @@ class RepositoryService
         if (FilesService::checkFile($fullPath)) {
             throw new FileAlreadyExistsException($fullPath);
         }
+
         FilesService::createDirectoryIfNotExists($this->getRepositoriesDir());
-        LaravelStub::from($this->getStubsPath() . 'Repository.stub')
+
+        LaravelStub::from(FilesService::resolveStubPath('Repository.stub'))
             ->to($this->getRepositoriesDir())
             ->name($modelName . 'Repository')
             ->ext('php')
-            ->replaces(
-                [
-                    'MODEL'                  => $modelName,
-                    'INTERFACES_NAMESPACE'   => config('larepo.interfaces.namespace'),
-                    'REPOSITORIES_NAMESPACE' => config('larepo.repositories.namespace'),
-                ]
-            )
+            ->replaces([
+                'MODEL'                  => $modelName,
+                'MODELS_NAMESPACE'       => config('larepo.models.namespace', 'App\\Models'),
+                'INTERFACES_NAMESPACE'   => config('larepo.interfaces.namespace'),
+                'REPOSITORIES_NAMESPACE' => config('larepo.repositories.namespace'),
+            ])
             ->generate();
     }
 
@@ -79,45 +82,36 @@ class RepositoryService
         if (FilesService::checkFile($fullPath)) {
             throw new FileAlreadyExistsException($fullPath);
         }
+
         FilesService::createDirectoryIfNotExists($this->getProxiesDir());
-        LaravelStub::from($this->getStubsPath() . 'RepositoryProxy.stub')
+
+        LaravelStub::from(FilesService::resolveStubPath('RepositoryProxy.stub'))
             ->to($this->getProxiesDir())
             ->name($modelName . 'RepositoryProxy')
             ->ext('php')
-            ->replaces(
-                [
-                    'MODEL'                  => $modelName,
-                    'INTERFACES_NAMESPACE'   => config('larepo.interfaces.namespace'),
-                    'REPOSITORIES_NAMESPACE' => config('larepo.repositories.namespace'),
-                ]
-            )
+            ->replaces([
+                'MODEL'                  => $modelName,
+                'MODELS_NAMESPACE'       => config('larepo.models.namespace', 'App\\Models'),
+                'INTERFACES_NAMESPACE'   => config('larepo.interfaces.namespace'),
+                'REPOSITORIES_NAMESPACE' => config('larepo.repositories.namespace'),
+            ])
             ->generate();
     }
 
-
-    private function getStubsPath()
-    {
-        return __DIR__ . '/Stubs/';
-    }
-
-    private function getInterfacesDir()
+    private function getInterfacesDir(): string
     {
         return app_path(config('larepo.interfaces.path'));
     }
 
-    private function getRepositoriesDir()
+    private function getRepositoriesDir(): string
     {
         return app_path(config('larepo.repositories.path'));
     }
 
-    private function getProxiesDir()
+    private function getProxiesDir(): string
     {
         $repositoriesDir = $this->getRepositoriesDir();
-        return $repositoriesDir . (Str::endsWith(
-                $repositoriesDir,
-                '/'
-            ) ? '' : '/') . 'Proxy';
+
+        return $repositoriesDir . (Str::endsWith($repositoriesDir, '/') ? '' : '/') . 'Proxy';
     }
-
-
 }

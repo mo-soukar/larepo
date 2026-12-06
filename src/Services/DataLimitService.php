@@ -1,94 +1,104 @@
 <?php
 
 namespace Soukar\Larepo\Services;
+
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use InvalidArgumentException;
+
 class DataLimitService
 {
-    const ALL = 'all';
-    const PAGINATION = 'pagination';
-    const TAKE = 'take';
+    public const ALL = 'all';
+    public const PAGINATION = 'pagination';
+    public const TAKE = 'take';
 
     public function __construct(
         private $limitType = self::PAGINATION,
-        private $paginationPageName = NULL,
-        private $paginationPageItemsCount = NULL,
+        private $paginationPageName = null,
+        private $paginationPageItemsCount = null,
         private $paginationPage = 1,
-        private $takeItemsCount = NULL,
-    )
-    {
+        private $takeItemsCount = null,
+    ) {
         if (is_null($this->paginationPageName)) {
-            $this->paginationPageName = config('larepo.data_limit.pagination.pageName');
+            $this->paginationPageName = config('larepo.data_limit.pagination.pageName', 'page') ?? 'page';
         }
         if (is_null($this->paginationPageItemsCount)) {
-            $this->paginationPageItemsCount = config('larepo.data_limit.pagination.itemsCount');
+            $this->paginationPageItemsCount = config('larepo.data_limit.pagination.itemsCount', 10) ?? 10;
         }
         if (is_null($this->takeItemsCount)) {
-            $this->takeItemsCount = config('larepo.data_limit.take.itemsCount');
+            $this->takeItemsCount = config('larepo.data_limit.take.itemsCount', 10) ?? 10;
         }
-
     }
 
-    public function get(\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder $query)
+    public function get(QueryBuilder|EloquentBuilder $query)
     {
-
-        switch ($this->limitType) {
-            case self::PAGINATION:
-                return $this->getPaginationItems($query);
-            case self::ALL:
-                return $this->getAllItems($query);
-            case self::TAKE:
-                return $this->getLimitedItems($query);
-        }
+        return match ($this->limitType) {
+            self::PAGINATION => $this->getPaginationItems($query),
+            self::ALL => $this->getAllItems($query),
+            self::TAKE => $this->getLimitedItems($query),
+            default => throw new InvalidArgumentException("Unsupported data limit type [{$this->limitType}]."),
+        };
     }
 
-
-    private function getPaginationItems(\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder $query)
+    private function getPaginationItems(QueryBuilder|EloquentBuilder $query)
     {
         return $query->paginate(
-            perPage : $this->paginationPageItemsCount,
+            perPage: $this->paginationPageItemsCount,
             pageName: $this->paginationPageName,
-            page    : $this->paginationPage
+            page: $this->paginationPage
         );
     }
 
-    private function getAllItems(\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder $query)
+    private function getAllItems(QueryBuilder|EloquentBuilder $query)
     {
         return $query->get();
     }
 
-    private function getLimitedItems(\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder $query)
+    private function getLimitedItems(QueryBuilder|EloquentBuilder $query)
     {
         return $query->take($this->takeItemsCount)->get();
     }
 
+    public function getCacheSuffix(): string
+    {
+        return match ($this->limitType) {
+            self::PAGINATION => $this->getPaginationCacheSuffix(),
+            self::ALL => $this->getAllCacheSuffix(),
+            self::TAKE => $this->getLimitedCacheSuffix(),
+            default => throw new InvalidArgumentException("Unsupported data limit type [{$this->limitType}]."),
+        };
+    }
 
+    /**
+     * @deprecated Use getCacheSuffix() instead.
+     *
+     * @return string
+     */
     public function getCaheSuffix()
     {
-        switch ($this->limitType) {
-            case self::PAGINATION:
-                return $this->getPaginationCacheSuffix();
-            case self::ALL:
-                return $this->getAllCacheSuffix();
-            case self::TAKE:
-                return $this->getLimitedCacheSuffix();
-        }
-
+        return $this->getCacheSuffix();
     }
 
-
-    private function getPaginationCacheSuffix()
+    private function getPaginationCacheSuffix(): string
     {
-        return '_' . md5(
-                self::PAGINATION . $this->paginationPage . $this->paginationPageName . $this->paginationPageItemsCount
-            );
+        return '_' . md5(implode(':', [
+            self::PAGINATION,
+            (string) $this->paginationPage,
+            (string) $this->paginationPageName,
+            (string) $this->paginationPageItemsCount,
+        ]));
     }
 
-    private function getAllCacheSuffix()
+    private function getAllCacheSuffix(): string
     {
         return '_' . md5(self::ALL);
     }
 
-    private function getLimitedCacheSuffix()
+    private function getLimitedCacheSuffix(): string
     {
-        return '_' . md5(self::TAKE . $this->takeItemsCount);
+        return '_' . md5(implode(':', [
+            self::TAKE,
+            (string) $this->takeItemsCount,
+        ]));
     }
 }
